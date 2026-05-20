@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="ko" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HealthSync - 프리미엄 BMI & 건강 대시보드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for Health History visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom styled sliders and transitions */
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #22c55e;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
+        }
+        .slider-thumb::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #16a34a;
+        }
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .dark .glassmorphism {
+            background: rgba(30, 41, 59, 0.85);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-full font-sans transition-colors duration-300">
+    <div class="min-h-screen flex flex-col">
+        <!-- HEADER -->
+        <header class="sticky top-0 z-50 glassmorphism border-b border-slate-200/80 dark:border-slate-800/80 transition-all duration-300">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-400 to-green-600 flex items-center justify-center text-white shadow-lg shadow-green-500/20">
+                        <i class="fa-solid fa-heart-pulse text-xl animate-pulse"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 to-green-500 dark:from-emerald-400 dark:to-green-300">HealthSync</span>
+                        <span class="hidden sm:inline text-xs block font-medium text-slate-400 dark:text-slate-500">BMI & 체력 분석 대시보드</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-3">
+                    <!-- Unit Selector (Metric vs Imperial) -->
+                    <div class="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex items-center shadow-inner">
+                        <button id="btnMetric" onclick="setUnitSystem('metric')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow">미터법 (Metric)</button>
+                        <button id="btnImperial" onclick="setUnitSystem('imperial')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 text-slate-500 dark:text-slate-400">야드파운드 (Imperial)</button>
+                    </div>
+
+                    <!-- Dark Mode Toggle -->
+                    <button onclick="toggleDarkMode()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="다크 모드 토글">
+                        <i id="themeIcon" class="fa-solid fa-moon text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN CONTAINER -->
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                <!-- LEFT COLUMN: Inputs (Col Span 5) -->
+                <section class="lg:col-span-5 space-y-6">
+                    <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-100 dark:border-slate-700/50 transition-all">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-sliders text-emerald-500"></i> 신체 정보 입력
+                            </h2>
+                            <span class="text-xs text-slate-400 dark:text-slate-500">*실시간 계산 적용됨</span>
+                        </div>
+
+                        <!-- Ethnicity/Standard Selection -->
+                        <div class="mb-5">
+                            <label class="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">판정 기준 기준계</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" onclick="selectStandard('asian')" id="std-asian" class="std-btn py-3 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                                    <span class="text-sm">동양인 기준</span>
+                                    <span class="text-[10px] opacity-80 font-normal">WHO 아시아-태평양</span>
+                                </button>
+                                <button type="button" onclick="selectStandard('western')" id="std-western" class="std-btn py-3 px-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-slate-600 dark:text-slate-400 font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                                    <span class="text-sm">서양인 기준</span>
+                                    <span class="text-[10px] opacity-80 font-normal">WHO 글로벌 표준</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Gender selection -->
+                        <div class="mb-5">
+                            <label class="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">성별</label>
+                            <div class="grid grid-cols-3 gap-3">
+                                <button type="button" onclick="selectGender('male')" id="gender-male" class="gender-btn py-3 px-4 rounded-xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                                    <i class="fa-solid fa-mars text-xl"></i>
+                                    <span class="text-xs">남성</span>
+                                </button>
+                                <button type="button" onclick="selectGender('female')" id="gender-female" class="gender-btn py-3 px-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-slate-600 dark:text-slate-400 font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                                    <i class="fa-solid fa-venus text-xl"></i>
+                                    <span class="text-xs">여성</span>
+                                </button>
+                                <button type="button" onclick="selectGender('other')" id="gender-other" class="gender-btn py-3 px-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-slate-600 dark:text-slate-400 font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                                    <i class="fa-solid fa-genderless text-xl"></i>
+                                    <span class="text-xs">기타</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Age Selection -->
+                        <div class="mb-5">
+                            <div class="flex justify-between items-center mb-2">
+                                <label for="ageInput" class="text-sm font-semibold text-slate-500 dark:text-slate-400">만 나이</label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="ageNum" class="w-16 px-2 py-1 text-center font-bold text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-700 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" min="2" max="120" value="28" oninput="syncInputs('age', 'num')">
+                                    <span class="text-xs text-slate-400">세</span>
+                                </div>
+                            </div>
+                            <input type="range" id="ageSlider" class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer slider-thumb" min="2" max="120" value="28" oninput="syncInputs('age', 'slider')">
+                        </div>
+
+                        <!-- Height Input (Dynamic unit string) -->
+                        <div class="mb-5">
+                            <div class="flex justify-between items-center mb-2">
+                                <label for="heightInput" class="text-sm font-semibold text-slate-500 dark:text-slate-400">신장 (키)</label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="heightNum" class="w-20 px-2 py-1 text-center font-bold text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-700 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" step="0.1" min="50" max="250" value="175" oninput="syncInputs('height', 'num')">
+                                    <span id="heightUnit" class="text-xs text-slate-400">cm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="heightSlider" class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer slider-thumb" min="50" max="250" step="0.5" value="175" oninput="syncInputs('height', 'slider')">
+                        </div>
+
+                        <!-- Weight Input (Dynamic unit string) -->
+                        <div class="mb-5">
+                            <div class="flex justify-between items-center mb-2">
+                                <label for="weightInput" class="text-sm font-semibold text-slate-500 dark:text-slate-400">체중 (몸무게)</label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="weightNum" class="w-20 px-2 py-1 text-center font-bold text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-700 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" step="0.1" min="10" max="300" value="70" oninput="syncInputs('weight', 'num')">
+                                    <span id="weightUnit" class="text-xs text-slate-400">kg</span>
+                                </div>
+                            </div>
+                            <input type="range" id="weightSlider" class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer slider-thumb" min="10" max="300" step="0.1" value="70" oninput="syncInputs('weight', 'slider')">
+                        </div>
+
+                        <!-- Activity level (For TDEE/Calorie calculation) -->
+                        <div class="mb-6">
+                            <label class="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">활동 수준 (일일 칼로리 계산용)</label>
+                            <select id="activityLevel" onchange="calculateHealthData()" class="w-full px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white font-medium border border-transparent focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition">
+                                <option value="1.2" selected>거의 활동 없음 (사무직, 운동 안 함)</option>
+                                <option value="1.375">가벼운 활동 (주 1~3일 가벼운 운동)</option>
+                                <option value="1.55">보통 수준 활동 (주 3~5일 보통 강도 운동)</option>
+                                <option value="1.725">적극적 활동 (주 6~7일 고강도 운동)</option>
+                                <option value="1.9">매우 적극적 활동 (선수급 운동, 육체 노동)</option>
+                            </select>
+                        </div>
+
+                        <!-- CTA Button to save results -->
+                        <button onclick="saveCurrentResult()" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/25 dark:shadow-emerald-950/20 transform active:scale-95 transition-all duration-150 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i> 측정 결과 기록지에 추가하기
+                        </button>
+                    </div>
+                </section>
+
+                <!-- RIGHT COLUMN: Dashboard & Visuals (Col Span 7) -->
+                <section class="lg:col-span-7 space-y-6">
+                    <!-- Main Results Card -->
+                    <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-100 dark:border-slate-700/50 relative overflow-hidden transition-all">
+                        <div class="absolute top-0 right-0 w-36 h-36 bg-emerald-500/5 rounded-full blur-2xl -z-10"></div>
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-emerald-500"></i> 실시간 BMI 분석 결과 
+                            <span id="activeStandardBadge" class="text-xs font-semibold px-2 py-0.5 bg-slate-100 dark:bg-slate-700 rounded-lg text-slate-500 dark:text-slate-300">동양인 기준</span>
+                        </h2>
+
+                        <!-- Large Score Layout -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                            <!-- Left Circular Display -->
+                            <div class="flex flex-col items-center justify-center relative">
+                                <svg class="w-44 h-44 transform -rotate-90">
+                                    <!-- Background circle -->
+                                    <circle cx="88" cy="88" r="75" stroke-width="12" stroke="currentColor" class="text-slate-100 dark:text-slate-700" fill="transparent"/>
+                                    <!-- Animated Progress Circle -->
+                                    <circle id="progressRing" cx="88" cy="88" r="75" stroke-width="12" stroke-linecap="round" stroke="url(#emeraldGradient)" fill="transparent" stroke-dasharray="471.2" stroke-dashoffset="471.2" class="transition-all duration-1000 ease-out"/>
+                                    <!-- Gradients configuration -->
+                                    <defs>
+                                        <linearGradient id="emeraldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stop-color="#34d399" />
+                                            <stop offset="100%" stop-color="#059669" />
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                                <div class="absolute flex flex-col items-center">
+                                    <span id="bmiVal" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-800 dark:text-white">22.9</span>
+                                    <span id="bmiCategoryBadge" class="mt-1 px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">정상 체중</span>
+                                </div>
+                            </div>
+
+                            <!-- Right Categorized Text Info -->
+                            <div class="space-y-4">
+                                <div class="bg-slate-50 dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+                                    <span class="text-xs font-semibold text-slate-400 dark:text-slate-500 block mb-1">체중 제언 및 가이드</span>
+                                    <p id="bmiGuidance" class="text-sm font-medium leading-relaxed text-slate-600 dark:text-slate-300">
+                                        회원님은 **정상 체중** 범위에 속해 있으며 아주 훌륭한 균형을 유지하고 있습니다. 현재의 신체 비율을 관리하고 강화하기 위해 균형 잡힌 식단과 가벼운 근력 트레이닝을 권장합니다.
+                                    </p>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-xl text-center">
+                                        <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">표준 적정 체중</span>
+                                        <span id="optimalWeightRange" class="block text-sm font-extrabold text-slate-700 dark:text-slate-200 mt-1">56.7kg - 76.5kg</span>
+                                    </div>
+                                    <div class="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-xl text-center">
+                                        <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">상태 변화 목표</span>
+                                        <span id="weightTargetDiff" class="block text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">이상적인 체중 유지 중</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Color Spectrum Slider Bar for BMI -->
+                        <div class="mt-8 border-t border-slate-100 dark:border-slate-700/50 pt-6">
+                            <div id="spectrumLabels" class="flex justify-between text-[11px] font-semibold text-slate-400 dark:text-slate-500 mb-2">
+                                <span id="lblUnder">저체중 (&lt;18.5)</span>
+                                <span id="lblNormal">정상 (18.5-22.9)</span>
+                                <span id="lblOver">과체중 (23.0-24.9)</span>
+                                <span id="lblObese">비만 (&ge;25)</span>
+                            </div>
+                            <div class="relative w-full h-3 rounded-full bg-gradient-to-r from-blue-400 via-green-400 via-yellow-400 to-red-500">
+                                <!-- Marker Pin for the User's BMI -->
+                                <div id="bmiPin" class="absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-white border-2 border-slate-800 dark:border-slate-100 rounded-full shadow-md transition-all duration-1000 ease-out flex items-center justify-center" style="left: 50%;">
+                                    <div class="w-1.5 h-1.5 bg-slate-800 dark:bg-slate-100 rounded-full"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metabolic Rates (BMR / TDEE Cards) -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- BMR Card -->
+                        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-100 dark:border-slate-700/50 relative overflow-hidden transition-all">
+                            <div class="absolute -right-4 -bottom-4 text-emerald-500/5 dark:text-emerald-500/10 text-8xl">
+                                <i class="fa-solid fa-bolt"></i>
+                            </div>
+                            <div class="flex items-center space-x-3 mb-3">
+                                <div class="w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center">
+                                    <i class="fa-solid fa-fire text-sm"></i>
+                                </div>
+                                <h3 class="font-bold text-slate-700 dark:text-slate-200 text-sm">기초 대사량 (BMR)</h3>
+                            </div>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 leading-relaxed mb-4">움직이지 않고 가만히 숨만 쉬어도 신체가 하루 동안 소모하는 에너지 요구량입니다.</p>
+                            <span id="bmrValue" class="text-2xl font-black text-slate-800 dark:text-white">1,685 <span class="text-xs font-bold text-slate-400">kcal / 일</span></span>
+                        </div>
+
+                        <!-- TDEE Card -->
+                        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-100 dark:border-slate-700/50 relative overflow-hidden transition-all">
+                            <div class="absolute -right-4 -bottom-4 text-emerald-500/5 dark:text-emerald-500/10 text-8xl">
+                                <i class="fa-solid fa-utensils"></i>
+                            </div>
+                            <div class="flex items-center space-x-3 mb-3">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                    <i class="fa-solid fa-wheat-awn text-sm"></i>
+                                </div>
+                                <h3 class="font-bold text-slate-700 dark:text-slate-200 text-sm">일일 총 에너지 소비량 (TDEE)</h3>
+                            </div>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 leading-relaxed mb-4">선택하신 활동 수준을 고려하여 실제로 하루 동안 총 소비하게 되는 소모 칼로리입니다.</p>
+                            <span id="tdeeValue" class="text-2xl font-black text-slate-800 dark:text-white">2,316 <span class="text-xs font-bold text-slate-400">kcal / 일</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Health Tips Widget based on Category -->
+                    <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-100 dark:border-slate-700/50 transition-all">
+                        <h2 class="text-base font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-lightbulb text-amber-400"></i> 맞춤형 건강 어드바이스
+                        </h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="bg-slate-50 dark:bg-slate-900/40 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-start gap-3">
+                                <span class="text-xl mt-0.5">🥗</span>
+                                <div>
+                                    <h4 class="font-bold text-xs text-slate-700 dark:text-slate-200 mb-1">식단 가이드</h4>
+                                    <p id="dietAdvice" class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">규형잡힌 미량 영양소 섭취에 무게를 두세요.</p>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 dark:bg-slate-900/40 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-start gap-3">
+                                <span class="text-xl mt-0.5">💪</span>
+                                <div>
+                                    <h4 class="font-bold text-xs text-slate-700 dark:text-slate-200 mb-1">운동 추천</h4>
+                                    <p id="exerciseAdvice" class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">주 3회 이상의 유산소 활동을 권장합니다.</p>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 dark:bg-slate-900/40 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-start gap-3">
+                                <span class="text-xl mt-0.5">💧</span>
+                                <div>
+                                    <h4 class="font-bold text-xs text-slate-700 dark:text-slate-200 mb-1">생활 습관</h4>
+                                    <p id="lifestyleAdvice" class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">수면 주기 확보와 지속적인 물 섭취가 기본입니다.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- BOTTTOM ROW: History and Analytics Graph -->
+            <section class="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- Chart (Col Span 7) -->
+                <div class="lg:col-span-7 bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-100 dark:border-slate-700/50 transition-all">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-emerald-500"></i> 체중 & BMI 변화 통계
+                        </h2>
+                        <span class="text-xs text-slate-400">최근 최대 7개의 기록 변화 추이</span>
+                    </div>
+                    <div class="relative h-64 w-full">
+                        <canvas id="historyChart"></canvas>
+                        <!-- Chart Fallback display if empty -->
+                        <div id="noChartData" class="absolute inset-0 flex flex-col items-center justify-center bg-white/90 dark:bg-slate-800/90 z-10 hidden">
+                            <i class="fa-solid fa-chart-area text-slate-300 dark:text-slate-600 text-4xl mb-2"></i>
+                            <p class="text-sm font-semibold text-slate-400">아직 저장된 기록이 없습니다.</p>
+                            <p class="text-xs text-slate-400/80 mt-1">상단에서 신체 정보를 입력하고 기록해 보세요!</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Saved List (Col Span 5) -->
+                <div class="lg:col-span-5 bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-100 dark:border-slate-700/50 flex flex-col transition-all">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-emerald-500"></i> 기록 히스토리 목록
+                        </h2>
+                        <button onclick="clearAllHistory()" class="text-xs font-bold text-rose-500 hover:text-rose-600 hover:underline flex items-center gap-1 transition-all">
+                            <i class="fa-solid fa-trash-can"></i> 전체 삭제
+                        </button>
+                    </div>
+
+                    <!-- History List Container (Scrollable) -->
+                    <div id="historyListContainer" class="flex-grow space-y-3 max-h-64 overflow-y-auto pr-1">
+                        <!-- Dynamic Item Placeholder -->
+                        <div class="text-center py-8 text-slate-400 dark:text-slate-500">
+                            <i class="fa-solid fa-notes-medical text-3xl mb-2 text-slate-300 dark:text-slate-600"></i>
+                            <p class="text-xs">이전 측정 데이터가 이곳에 표시됩니다.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="bg-slate-100 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800/80 py-6 mt-12 transition-colors duration-300">
+            <div class="max-w-7xl mx-auto px-4 text-center space-y-2">
+                <p class="text-sm font-semibold text-slate-500 dark:text-slate-400">HealthSync © 2026. All rights reserved.</p>
+                <p class="text-xs text-slate-400/80 leading-relaxed max-w-xl mx-auto">
+                    *본 대시보드는 표준 성인용 체질량지수(BMI) 및 대사공식(Mifflin-St Jeor) 모델을 탑재하고 있습니다. 임신부, 특수 보디빌더, 영유아는 본 계산의 기본 범위를 벗어날 수 있으므로 가벼운 참고용으로 활용하시길 바랍니다.
+                </p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Feedback Toast Notification Area -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-5 py-3.5 rounded-2xl shadow-2xl">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-500"></i>
+        <span id="toastMsg" class="text-sm font-bold">기록이 성공적으로 저장되었습니다!</span>
+    </div>
+
+    <script>
+        // App State
+        let unitSystem = 'metric'; // 'metric' or 'imperial'
+        let currentGender = 'male';
+        let currentStandard = 'asian'; // 'asian' (WHO AP) or 'western' (WHO Global)
+        let healthHistory = [];
+        let chartInstance = null;
+
+        // Formatted range constants for BMI
+        const CATEGORIES = {
+            UNDERWEIGHT: { text: "저체중 (Underweight)", color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-950/30", border: "border-blue-200 dark:border-blue-900", rawColor: "#60a5fa" },
+            NORMAL: { text: "정상 체중 (Normal)", color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/30", border: "border-emerald-200 dark:border-emerald-900", rawColor: "#34d399" },
+            OVERWEIGHT: { text: "과체중 (Overweight)", color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/30", border: "border-amber-200 dark:border-amber-900", rawColor: "#fbbf24" },
+            OBESE: { text: "비만 (Obese)", color: "text-red-500", bg: "bg-red-50 dark:bg-red-950/30", border: "border-red-200 dark:border-red-900", rawColor: "#f87171" }
+        };
+
+        // Dynamic evaluation based on Western vs Asian standards
+        function getBMICategory(bmi, standard = currentStandard) {
+            if (standard === 'asian') {
+                if (bmi < 18.5) return CATEGORIES.UNDERWEIGHT;
+                if (bmi >= 18.5 && bmi < 23) return CATEGORIES.NORMAL;
+                if (bmi >= 23 && bmi < 25) return CATEGORIES.OVERWEIGHT;
+                return CATEGORIES.OBESE;
+            } else {
+                if (bmi < 18.5) return CATEGORIES.UNDERWEIGHT;
+                if (bmi >= 18.5 && bmi < 25) return CATEGORIES.NORMAL;
+                if (bmi >= 25 && bmi < 30) return CATEGORIES.OVERWEIGHT;
+                return CATEGORIES.OBESE;
+            }
+        }
+
+        // Initialize App on Window Load
+        window.onload = function() {
+            // Load theme from system preference or previous storage if desired (defaulting to clean theme)
+            initTheme();
+            // Load history from localStorage
+            loadHistory();
+            // Perform initial calculation
+            calculateHealthData();
+        }
+
+        function initTheme() {
+            if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('themeIcon').className = 'fa-solid fa-sun text-lg text-amber-400';
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.getElementById('themeIcon').className = 'fa-solid fa-moon text-lg';
+            }
+        }
+
+        // Dark Mode Toggle Function
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                icon.className = 'fa-solid fa-moon text-lg';
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                icon.className = 'fa-solid fa-sun text-lg text-amber-400';
+            }
+            // Redraw chart to adjust theme grid color if needed
+            if (chartInstance) {
+                renderChart();
+            }
+        }
+
+        // Standard (Ethnicity) Selector Toggles
+        function selectStandard(std) {
+            currentStandard = std;
+            document.querySelectorAll('.std-btn').forEach(btn => {
+                btn.className = "std-btn py-3 px-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-slate-600 dark:text-slate-400 font-bold flex flex-col items-center justify-center gap-1 transition-all";
+            });
+            const selected = document.getElementById(`std-${std}`);
+            selected.className = "std-btn py-3 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 font-bold flex flex-col items-center justify-center gap-1 transition-all";
+            
+            // Update Active Standard indicator text
+            const indicator = document.getElementById('activeStandardBadge');
+            if (std === 'asian') {
+                indicator.innerText = '동양인 기준 (WHO AP)';
+                document.getElementById('lblUnder').innerText = '저체중 (<18.5)';
+                document.getElementById('lblNormal').innerText = '정상 (18.5-22.9)';
+                document.getElementById('lblOver').innerText = '과체중 (23.0-24.9)';
+                document.getElementById('lblObese').innerText = '비만 (≥25)';
+            } else {
+                indicator.innerText = '서양인 기준 (WHO 글로벌)';
+                document.getElementById('lblUnder').innerText = '저체중 (<18.5)';
+                document.getElementById('lblNormal').innerText = '정상 (18.5-24.9)';
+                document.getElementById('lblOver').innerText = '과체중 (25.0-29.9)';
+                document.getElementById('lblObese').innerText = '비만 (≥30)';
+            }
+
+            calculateHealthData();
+        }
+
+        // Set unit systems (Metric / Imperial) and convert sliders
+        function setUnitSystem(system) {
+            if (unitSystem === system) return;
+            
+            unitSystem = system;
+            const btnMetric = document.getElementById('btnMetric');
+            const btnImperial = document.getElementById('btnImperial');
+            
+            const heightNum = document.getElementById('heightNum');
+            const heightSlider = document.getElementById('heightSlider');
+            const weightNum = document.getElementById('weightNum');
+            const weightSlider = document.getElementById('weightSlider');
+
+            // Toggle Visual States of Buttons
+            if (system === 'metric') {
+                btnMetric.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow";
+                btnImperial.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 text-slate-500 dark:text-slate-400";
+                
+                document.getElementById('heightUnit').innerText = 'cm';
+                document.getElementById('weightUnit').innerText = 'kg';
+
+                // Convert Imperial back to Metric
+                const heightCm = Math.round((parseFloat(heightNum.value) * 2.54) * 10) / 10;
+                const weightKg = Math.round((parseFloat(weightNum.value) / 2.20462) * 10) / 10;
+
+                setSliderRanges('metric', heightCm, weightKg);
+            } else {
+                btnImperial.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow";
+                btnMetric.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 text-slate-500 dark:text-slate-400";
+                
+                document.getElementById('heightUnit').innerText = 'in';
+                document.getElementById('weightUnit').innerText = 'lbs';
+
+                // Convert Metric to Imperial
+                const heightIn = Math.round((parseFloat(heightNum.value) / 2.54) * 10) / 10;
+                const weightLbs = Math.round((parseFloat(weightNum.value) * 2.20462) * 10) / 10;
+
+                setSliderRanges('imperial', heightIn, weightLbs);
+            }
+
+            calculateHealthData();
+        }
+
+        // Helper to adjust Slider Min/Max when Unit Switches
+        function setSliderRanges(system, newHeight, newWeight) {
+            const hNum = document.getElementById('heightNum');
+            const hSl = document.getElementById('heightSlider');
+            const wNum = document.getElementById('weightNum');
+            const wSl = document.getElementById('weightSlider');
+
+            if (system === 'metric') {
+                hSl.min = 50; hSl.max = 250; hSl.step = 0.5;
+                wSl.min = 10; wSl.max = 300; wSl.step = 0.1;
+            } else {
+                hSl.min = 20; hSl.max = 100; hSl.step = 0.5;
+                wSl.min = 20; wSl.max = 660; wSl.step = 0.2;
+            }
+
+            hNum.value = newHeight;
+            hSl.value = newHeight;
+            wNum.value = newWeight;
+            wSl.value = newWeight;
+        }
+
+        // Gender Selection toggles
+        function selectGender(gender) {
+            currentGender = gender;
+            document.querySelectorAll('.gender-btn').forEach(btn => {
+                btn.className = "gender-btn py-3 px-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-slate-600 dark:text-slate-400 font-bold flex flex-col items-center justify-center gap-1 transition-all";
+            });
+            const selected = document.getElementById(`gender-${gender}`);
+            selected.className = "gender-btn py-3 px-4 rounded-xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 font-bold flex flex-col items-center justify-center gap-1 transition-all";
+            
+            calculateHealthData();
+        }
+
+        // Sync sliders and precision inputs
+        function syncInputs(type, source) {
+            const slider = document.getElementById(`${type}Slider`);
+            const num = document.getElementById(`${type}Num`);
+
+            if (source === 'slider') {
+                num.value = slider.value;
+            } else {
+                slider.value = num.value;
+            }
+
+            calculateHealthData();
+        }
+
+        // Core Calculation Engine
+        function calculateHealthData() {
+            // Get inputs
+            const rawAge = parseInt(document.getElementById('ageNum').value) || 28;
+            const rawHeight = parseFloat(document.getElementById('heightNum').value) || 170;
+            const rawWeight = parseFloat(document.getElementById('weightNum').value) || 70;
+            const activityLevel = parseFloat(document.getElementById('activityLevel').value) || 1.2;
+
+            // Handle Unit Standardizations to Metric for unified Core Calculations
+            let heightCm = rawHeight;
+            let weightKg = rawWeight;
+
+            if (unitSystem === 'imperial') {
+                heightCm = rawHeight * 2.54;
+                weightKg = rawWeight / 2.20462;
+            }
+
+            // 1. BMI Calculation
+            const heightInMeters = heightCm / 100;
+            const bmi = weightKg / (heightInMeters * heightInMeters);
+            const fixedBmi = Math.round(bmi * 10) / 10;
+
+            // Write BMI Value
+            document.getElementById('bmiVal').innerText = fixedBmi;
+
+            // Update Progress Circle (stroke-dashoffset range is 471.2 (0%) to 0 (100%))
+            // Map BMI range (10 to 40) onto 0% to 100% progress
+            const minBmiRange = 10;
+            const maxBmiRange = 40;
+            const percentage = Math.min(Math.max((fixedBmi - minBmiRange) / (maxBmiRange - minBmiRange), 0), 1);
+            const strokeDashOffset = 471.2 - (percentage * 471.2);
+            document.getElementById('progressRing').style.strokeDashoffset = strokeDashOffset;
+
+            // Update Spectrum Slider Pin Position
+            // Map BMI (15 to 35) to 0% to 100% left position safely
+            const pinPct = Math.min(Math.max((fixedBmi - 15) / (35 - 15) * 100, 0), 100);
+            document.getElementById('bmiPin').style.left = `calc(${pinPct}% - 10px)`;
+
+            // Get Category Profile
+            const category = getBMICategory(fixedBmi);
+            const badge = document.getElementById('bmiCategoryBadge');
+            badge.className = `mt-1 px-3 py-0.5 rounded-full text-xs font-bold transition-all ${category.bg} ${category.color}`;
+            badge.innerText = category.text.split(" ")[0]; // Korean Display
+
+            // 2. Health Advices & Interactive Logic
+            updateAdviceAndTarget(fixedBmi, heightInMeters, weightKg, category);
+
+            // 3. Metabolic Calculations (Mifflin-St Jeor Equation)
+            let bmr = 0;
+            if (currentGender === 'male') {
+                bmr = (10 * weightKg) + (6.25 * heightCm) - (5 * rawAge) + 5;
+            } else if (currentGender === 'female') {
+                bmr = (10 * weightKg) + (6.25 * heightCm) - (5 * rawAge) - 161;
+            } else {
+                // Average representation for other/non-binary
+                bmr = (10 * weightKg) + (6.25 * heightCm) - (5 * rawAge) - 78;
+            }
+
+            const totalDailyExpenditure = bmr * activityLevel;
+
+            document.getElementById('bmrValue').innerHTML = `${Math.round(bmr).toLocaleString()} <span class="text-xs font-bold text-slate-400">kcal / 일</span>`;
+            document.getElementById('tdeeValue').innerHTML = `${Math.round(totalDailyExpenditure).toLocaleString()} <span class="text-xs font-bold text-slate-400">kcal / 일</span>`;
+        }
+
+        // Formulate precise health insights based on computed BMI data
+        function updateAdviceAndTarget(bmi, heightInMeters, currentWeightKg, category) {
+            // Calculated ideal limits
+            const isAsian = (currentStandard === 'asian');
+            const minNormalBmi = 18.5;
+            const maxNormalBmi = isAsian ? 22.9 : 24.9;
+
+            const minNormalWeight = Math.round((minNormalBmi * (heightInMeters * heightInMeters)) * 10) / 10;
+            const maxNormalWeight = Math.round((maxNormalBmi * (heightInMeters * heightInMeters)) * 10) / 10;
+
+            // Display standard ideal weights
+            let unitLabel = "kg";
+            let displayMin = minNormalWeight;
+            let displayMax = maxNormalWeight;
+            
+            if (unitSystem === 'imperial') {
+                unitLabel = "lbs";
+                displayMin = Math.round((minNormalWeight * 2.20462) * 10) / 10;
+                displayMax = Math.round((maxNormalWeight * 2.20462) * 10) / 10;
+            }
+
+            document.getElementById('optimalWeightRange').innerText = `${displayMin}${unitLabel} - ${displayMax}${unitLabel}`;
+
+            const guidanceP = document.getElementById('bmiGuidance');
+            const targetDiffSpan = document.getElementById('weightTargetDiff');
+            const dietAdvice = document.getElementById('dietAdvice');
+            const exerciseAdvice = document.getElementById('exerciseAdvice');
+            const lifestyleAdvice = document.getElementById('lifestyleAdvice');
+
+            let weightDiff = 0;
+
+            if (bmi < 18.5) {
+                weightDiff = Math.round((minNormalWeight - currentWeightKg) * 10) / 10;
+                let displayDiff = (unitSystem === 'imperial') ? Math.round((weightDiff * 2.20462) * 10) / 10 : weightDiff;
+                
+                targetDiffSpan.innerText = `+${displayDiff}${unitLabel} 증량 필요`;
+                targetDiffSpan.className = "block text-sm font-extrabold text-blue-500 mt-1";
+                
+                guidanceP.innerHTML = `회원님의 체중은 정상 범위보다 낮아 면역 체계 저하 위험이 있습니다. 건강한 체질 개선과 에너지를 강화하기 위해 정해진 기준치보다 약 <strong>${displayDiff}${unitLabel}의 건강한 벌크업 및 증량</strong>을 권장합니다.`;
+                
+                dietAdvice.innerText = "충분한 탄수화물 및 고단백 위주의 균형 잡힌 식사로 건강한 증량을 시도하세요. 칼로리 고밀도 식단을 권장합니다.";
+                exerciseAdvice.innerText = "지나친 무산소 유산소보다는 점진적 근력 훈련(웨이트)에 초점을 맞추어 근육 무게를 키우세요.";
+                lifestyleAdvice.innerText = "소화력을 돕기 위한 소분 식사와 양질의 단백질 흡수를 위한 양질의 수면을 확보하세요.";
+            } 
+            else if (bmi >= 18.5 && bmi < (isAsian ? 23 : 25)) {
+                targetDiffSpan.innerText = "이상적인 건강 유지 상태";
+                targetDiffSpan.className = "block text-sm font-extrabold text-emerald-500 mt-1";
+                
+                guidanceP.innerHTML = `회원님은 아주 안정적인 <strong>정상 체중</strong> 범위에 속합니다. 장기적인 건강을 유지하고 근육량을 키워 기초 대사량을 더욱 높이기 위해 올바른 밸런스 유지를 지속하는 것이 좋습니다.`;
+                
+                dietAdvice.innerText = "현재의 영양소 섭취 비율이 좋습니다. 지속적인 전곡류 및 야채, 단백질 식단을 유지하세요.";
+                exerciseAdvice.innerText = "근육 보존 및 체력 증가를 위해 주 3~4회 근력 및 유산소의 하이브리드 운동을 루틴화하세요.";
+                lifestyleAdvice.innerText = "일정한 주기적 수면(하루 7~8시간)과 규칙적인 생활 바이오리듬 유지가 건강의 원천입니다.";
+            } 
+            else if (bmi >= (isAsian ? 23 : 25) && bmi < (isAsian ? 25 : 30)) {
+                weightDiff = Math.round((currentWeightKg - maxNormalWeight) * 10) / 10;
+                let displayDiff = (unitSystem === 'imperial') ? Math.round((weightDiff * 2.20462) * 10) / 10 : weightDiff;
+
+                targetDiffSpan.innerText = `-${displayDiff}${unitLabel} 감량 추천`;
+                targetDiffSpan.className = "block text-sm font-extrabold text-amber-500 mt-1";
+
+                guidanceP.innerHTML = `회원님은 과체중 단계로 진입 중이거나 초기 단계입니다. 가벼운 생활 습관 제어로 정상 수치를 빠르게 회복할 수 있습니다. <strong>약 ${displayDiff}${unitLabel} 정도의 가벼운 감량</strong>만으로 대사 능력이 대폭 향상됩니다.`;
+
+                dietAdvice.innerText = "간식, 단순당(음료수, 정제 밀가루)의 비중을 대폭 최소화하고 섬유질이 돋보이는 저칼로리 포만감 식단을 추천합니다.";
+                exerciseAdvice.innerText = "활동량이 중요합니다. 빠르게 걷기, 자전거 타기 등 하루 30분 이상의 규칙적인 유산소 활동을 시작하세요.";
+                lifestyleAdvice.innerText = "충동적 야식 습관을 방지하고, 체내 독소 배출을 돕기 위해 물을 자주 마셔 포만감을 유도해 보세요.";
+            } 
+            else {
+                weightDiff = Math.round((currentWeightKg - maxNormalWeight) * 10) / 10;
+                let displayDiff = (unitSystem === 'imperial') ? Math.round((weightDiff * 2.20462) * 10) / 10 : weightDiff;
+
+                targetDiffSpan.innerText = `-${displayDiff}${unitLabel} 감량 적극 권장`;
+                targetDiffSpan.className = "block text-sm font-extrabold text-red-500 mt-1";
+
+                guidanceP.innerHTML = `회원님은 현재 비만군 범위에 속하므로 성인병 예방을 위해 조절이 적극적으로 권유됩니다. 안전한 체중 복구를 위해 목표 체중까지 <strong>최소 약 ${displayDiff}${unitLabel} 수준의 체지방 컷팅 및 체계적 다이어트</strong>가 도움을 줄 수 있습니다.`;
+
+                dietAdvice.innerText = "절식을 통한 무리한 굶기보다는 일일 섭취 총칼로리를 TDEE 대비 500kcal 가량 낮춘 영양 밀집 식이를 철저히 계획하세요.";
+                exerciseAdvice.innerText = "관절을 보호하는 수영, 실내 바이크부터 시작해 점차적으로 가벼운 근력 병행 트레이닝을 진행하세요.";
+                lifestyleAdvice.innerText = "규칙적인 식습관 타임 테이블을 설정하고, 전반적인 체수분 유지를 늘려 가짜 배고픔을 무력화하세요.";
+            }
+        }
+
+        // Load Saved Records
+        function loadHistory() {
+            try {
+                const stored = localStorage.getItem('health_sync_history');
+                if (stored) {
+                    healthHistory = JSON.parse(stored);
+                } else {
+                    healthHistory = [];
+                }
+            } catch (e) {
+                console.error("데이터 로드 실패", e);
+                healthHistory = [];
+            }
+            renderHistoryUI();
+        }
+
+        // Save Current Result to Record
+        function saveCurrentResult() {
+            const rawAge = parseInt(document.getElementById('ageNum').value) || 28;
+            const rawHeight = parseFloat(document.getElementById('heightNum').value) || 170;
+            const rawWeight = parseFloat(document.getElementById('weightNum').value) || 70;
+
+            // Normalize values internally to Metric for standardized history tracking
+            let heightCm = rawHeight;
+            let weightKg = rawWeight;
+
+            if (unitSystem === 'imperial') {
+                heightCm = Math.round((rawHeight * 2.54) * 10) / 10;
+                weightKg = Math.round((rawWeight / 2.20462) * 10) / 10;
+            }
+
+            const heightInMeters = heightCm / 100;
+            const bmi = Math.round((weightKg / (heightInMeters * heightInMeters)) * 10) / 10;
+            const currentDate = new Date();
+            const formattedDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')} ${String(currentDate.getHours()).padStart(2, '0')}:${String(currentDate.getMinutes()).padStart(2, '0')}`;
+
+            const newRecord = {
+                id: Date.now(),
+                date: formattedDate,
+                height: heightCm,
+                weight: weightKg,
+                bmi: bmi,
+                gender: currentGender,
+                standard: currentStandard, // Save currently selected ethnicity standard
+                age: rawAge
+            };
+
+            // Add to the front of history arrays
+            healthHistory.unshift(newRecord);
+
+            // Limit history array capacity to 7 to maintain a neat UI
+            if (healthHistory.length > 7) {
+                healthHistory.pop();
+            }
+
+            // Save to LocalStorage
+            localStorage.setItem('health_sync_history', JSON.stringify(healthHistory));
+
+            // Feedback Toast trigger
+            showToast("기록지 추가가 정상 반영되었습니다!", "fa-circle-check", "text-emerald-500");
+
+            // Update Screen
+            renderHistoryUI();
+        }
+
+        // Delete Individual Record Item
+        function deleteRecord(id) {
+            healthHistory = healthHistory.filter(item => item.id !== id);
+            localStorage.setItem('health_sync_history', JSON.stringify(healthHistory));
+            showToast("기록이 성공적으로 삭제되었습니다.", "fa-trash-can", "text-rose-500");
+            renderHistoryUI();
+        }
+
+        // Wipe entire storage history
+        function clearAllHistory() {
+            if (healthHistory.length === 0) {
+                showToast("삭제할 기록이 존재하지 않습니다.", "fa-circle-exclamation", "text-amber-500");
+                return;
+            }
+            healthHistory = [];
+            localStorage.removeItem('health_sync_history');
+            showToast("모든 누적 건강 기록이 완전히 지워졌습니다.", "fa-trash-can", "text-red-500");
+            renderHistoryUI();
+        }
+
+        // Toast feedback trigger implementation
+        function showToast(message, iconName, iconColorClass) {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toastMsg');
+            const icon = document.getElementById('toastIcon');
+
+            msg.innerText = message;
+            icon.className = `fa-solid ${iconName} ${iconColorClass} text-lg`;
+
+            toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3000);
+        }
+
+        // Re-render History and chart elements
+        function renderHistoryUI() {
+            const container = document.getElementById('historyListContainer');
+            
+            if (healthHistory.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-slate-400 dark:text-slate-500">
+                        <i class="fa-solid fa-notes-medical text-3xl mb-2 text-slate-300 dark:text-slate-600"></i>
+                        <p class="text-xs">이전 데이터가 아직 없습니다. 건강 대시보드에서 기록을 늘려 보세요!</p>
+                    </div>
+                `;
+                document.getElementById('noChartData').classList.remove('hidden');
+                if (chartInstance) {
+                    chartInstance.destroy();
+                    chartInstance = null;
+                }
+                return;
+            }
+
+            document.getElementById('noChartData').classList.add('hidden');
+            container.innerHTML = '';
+
+            // Construct list item DOMs
+            healthHistory.forEach(item => {
+                // Determine category using standard stored inside record, default back to current Standard
+                const recordStandard = item.standard || 'asian';
+                const category = getBMICategory(item.bmi, recordStandard);
+                const isMetric = (unitSystem === 'metric');
+                
+                // Convert displayed values inside history according to unit system state
+                const displayHeight = isMetric ? `${item.height}cm` : `${Math.round((item.height / 2.54) * 10) / 10}in`;
+                const displayWeight = isMetric ? `${item.weight}kg` : `${Math.round((item.weight * 2.20462) * 10) / 10}lbs`;
+                const standardText = recordStandard === 'asian' ? '동양' : '서양';
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = "flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 hover:border-emerald-300/50 transition-all duration-150";
+                itemDiv.innerHTML = `
+                    <div class="flex items-center space-x-3.5">
+                        <div class="w-2.5 h-10 rounded-full bg-gradient-to-b from-emerald-400 to-green-600"></div>
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <span class="font-extrabold text-slate-700 dark:text-slate-200 text-sm">${displayWeight}</span>
+                                <span class="text-xs text-slate-400 font-medium">(${displayHeight})</span>
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-semibold block mt-0.5">${item.date} <span class="text-slate-300 dark:text-slate-700">|</span> ${standardText} 기준</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <div class="text-right">
+                            <span class="text-sm font-black text-slate-800 dark:text-white block">BMI ${item.bmi}</span>
+                            <span class="text-[10px] font-bold ${category.color}">${category.text.split(" ")[0]}</span>
+                        </div>
+                        <button onclick="deleteRecord(${item.id})" class="p-2 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors" aria-label="기록 삭제">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(itemDiv);
+            });
+
+            // Trigger ChartJs refresh
+            renderChart();
+        }
+
+        // Render dynamic trend charts
+        function renderChart() {
+            const ctx = document.getElementById('historyChart').getContext('2d');
+            
+            // Collect datasets (Reverse order to show past to present on chronological timeline left to right)
+            const reverseHistory = [...healthHistory].reverse();
+            const labels = reverseHistory.map(item => item.date.split(" ")[0]);
+            const bmiData = reverseHistory.map(item => item.bmi);
+            const weightData = reverseHistory.map(item => {
+                return (unitSystem === 'metric') 
+                    ? item.weight 
+                    : Math.round((item.weight * 2.20462) * 10) / 10;
+            });
+
+            // Detect theme dynamically to style chart components appropriately
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(226, 232, 240, 0.8)';
+            const textColor = isDark ? '#94a3b8' : '#475569';
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: `체중 (${unitSystem === 'metric' ? 'kg' : 'lbs'})`,
+                            data: weightData,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 3.5,
+                            tension: 0.35,
+                            pointRadius: 4.5,
+                            pointBackgroundColor: '#3b82f6',
+                            yAxisID: 'yWeight',
+                        },
+                        {
+                            label: 'BMI 수치',
+                            data: bmiData,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.05)',
+                            borderWidth: 3.5,
+                            tension: 0.35,
+                            pointRadius: 4.5,
+                            pointBackgroundColor: '#10b981',
+                            yAxisID: 'yBmi',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: textColor,
+                                font: {
+                                    family: 'Inter, Noto Sans KR',
+                                    size: 11,
+                                    weight: 'bold'
+                                }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                            titleColor: isDark ? '#ffffff' : '#1e293b',
+                            bodyColor: isDark ? '#cbd5e1' : '#475569',
+                            borderColor: 'rgba(16, 185, 129, 0.2)',
+                            borderWidth: 1,
+                            cornerRadius: 12,
+                            padding: 12
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: textColor,
+                                font: {
+                                    family: 'Inter, Noto Sans KR',
+                                    size: 9
+                                }
+                            }
+                        },
+                        yWeight: {
+                            type: 'linear',
+                            position: 'left',
+                            grid: {
+                                color: gridColor,
+                            },
+                            ticks: {
+                                color: textColor,
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: `체중 (${unitSystem === 'metric' ? 'kg' : 'lbs'})`,
+                                color: textColor,
+                                font: {
+                                    size: 10,
+                                    weight: 'bold'
+                                }
+                            }
+                        },
+                        yBmi: {
+                            type: 'linear',
+                            position: 'right',
+                            grid: {
+                                drawOnChartArea: false, // Prevents dual axis lines from overlapping confusingly
+                            },
+                            ticks: {
+                                color: textColor,
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: 'BMI',
+                                color: textColor,
+                                font: {
+                                    size: 10,
+                                    weight: 'bold'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
